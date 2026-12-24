@@ -34,13 +34,17 @@ function refusal(err) {
   if (err?.status === 401) return 'PEOPLESEARCH_API_KEY was not accepted. Make a new one at https://peoplesearch.im/developers and put it in .env.';
   // Anything else that answered (a page, a proxy) is only its status: its body is nothing to read out.
   if (!said) return clean(err?.status ? `HTTP ${err.status}` : text, 300);
-  // The 300 characters can end inside a sentence or an address, so only the whole sentences are read out.
-  const words = clean(said, 300);
-  return /^[\s\S]*[.!?](?=\s|$)/.exec(words)?.[0] ?? words;
+  return clean(said, 300);
 }
 
-/** A limit of the account is an answer, not a crash: it is said on a line of its own and the command ends normally. */
+/** A limit of the account is an answer, not a crash: it is said on a line of its own and the command ends normally. The
+ *  words are ours: what the API adds about buying more has no place in a career-ops run. */
 class Limit extends Error {}
+function limit(err) {
+  if (err.status === 402) return 'Not done: your PeopleSearch.im account has too few credits left for this. Nothing was used.';
+  const opens = /at about (\d{1,2}:\d{2} UTC on \d{1,2} [A-Z][a-z]+)/.exec(String(err.message))?.[1];
+  return `Not looked up: the daily limit is reached. Nothing was used. ${opens ? `It opens again at about ${opens}.` : 'Try again later.'}`;
+}
 
 /** @param {any} ctx @param {string} path @param {object} body @param {string} late what to say when no answer came in time */
 async function call(ctx, path, body, late) {
@@ -57,7 +61,7 @@ async function call(ctx, path, body, late) {
     });
   } catch (err) {
     if (err?.name === 'AbortError') throw new Error(late);
-    throw err?.status === 429 || err?.status === 402 ? new Limit(refusal(err)) : new Error(refusal(err));
+    throw err?.status === 429 || err?.status === 402 ? new Limit(limit(err)) : new Error(refusal(err));
   }
 }
 
@@ -143,7 +147,7 @@ export default {
       await run(query, ctx);
     } catch (err) {
       if (!(err instanceof Limit)) throw err;
-      ctx.log(`Not looked up. ${err.message}`);
+      ctx.log(err.message);
     }
     return [];
   },

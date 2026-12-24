@@ -70,10 +70,17 @@ await plugin.search(`open ${TOKEN} with email`, ctx);
 assert.equal(ctx.calls.length, 0, 'a dry run opens nobody');
 
 // A refusal is said in the API's own words, and never carries the key.
-// A limit of the account is an answer: said on a line, in whole sentences, and the command ends normally.
-ctx = stub({ ok: false, error: 'spend_limit', message: `Free lookups are used up. They open again at 04:00 UTC. ${'Nothing was charged for this one. '.repeat(5)}Open https://peoplesearch.im/buy?pack=starter&t=${'x'.repeat(60)} to go on.` }, { status: 429 });
+// A limit of the account is an answer: said on one line with the time it opens, no offer, and the command ends normally.
+const FULL = { ok: false, error: 'spend_limit', message: 'Free searches are used up for now. Nothing was charged. Try again for free at about 13:01 UTC on 25 December, or use a credit pack. The pack is $5. Open https://peoplesearch.im/buy' };
+ctx = stub(FULL, { status: 429 });
 assert.deepEqual(await plugin.search('Founding SDR at Acme', ctx), []);
-assert.match(ctx.lines[0], /^Not looked up\. Free lookups are used up\. They open again at 04:00 UTC\. .*for this one\.$/, 'no half sentence and no half address');
+assert.deepEqual(ctx.lines, ['Not looked up: the daily limit is reached. Nothing was used. It opens again at about 13:01 UTC on 25 December.']);
+ctx = stub({ ok: false, error: 'spend_limit', message: 'Try again in an hour.' }, { status: 429 });
+await plugin.search('Founding SDR at Acme', ctx);
+assert.match(ctx.lines[0], /Try again later\.$/);
+ctx = stub({ ok: false, error: 'insufficient', message: 'Add credits at https://peoplesearch.im/buy for $5.' }, { status: 402 });
+await plugin.search(`open ${TOKEN}`, ctx);
+assert.deepEqual(ctx.lines, ['Not done: your PeopleSearch.im account has too few credits left for this. Nothing was used.']);
 await assert.rejects(plugin.search('x at y', stub({ ok: false }, { status: 401 })), /was not accepted/);
 await assert.rejects(plugin.search('x at y', stub('<!DOCTYPE html>', { status: 502 })), /^Error: HTTP 502$/);
 await assert.rejects(plugin.search(`open ${TOKEN}`, stub({}, { abort: true })), /again uses nothing/);
