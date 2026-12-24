@@ -1,0 +1,13 @@
+{
+  "id": "hiring-manager",
+  "name": "career-ops-plugin-hiring-manager",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "description": "After you applied: the one person at the employer most likely hiring for that job, with the reason and a plain word on how sure it is.",
+  "hooks": ["search"],
+  "requiredEnv": ["PEOPLESEARCH_API_KEY"],
+  "allowedHosts": ["peoplesearch.im"],
+  "skill": "skill.md",
+  "humanInTheLoop": true,
+  "homepage": "https://github.com/founden-bot/career-ops-plugin-hiring-manager"
+}
